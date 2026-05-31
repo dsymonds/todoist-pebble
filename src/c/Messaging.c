@@ -86,7 +86,7 @@ void inbox_received_callback(DictionaryIterator *iterator, void *context)
                 {
                     MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
                     int currentRow = currentIndex.row;
-                    wd->items->checked[currentRow] = 1;
+                    wd->items->items[currentRow].checked = true;
                     window_set_click_config_provider(window, (ClickConfigProvider) config_provider);
                     layer_mark_dirty(menu_layer_get_layer(myMenuLayer));
                 }
@@ -102,7 +102,7 @@ void inbox_received_callback(DictionaryIterator *iterator, void *context)
                 {
                     MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
                     int currentRow = currentIndex.row;
-                    wd->items->checked[currentRow] = 0;
+                    wd->items->items[currentRow].checked = false;
                     window_set_click_config_provider(window, (ClickConfigProvider) config_provider);
                     layer_mark_dirty(menu_layer_get_layer(myMenuLayer));
                 }
@@ -206,19 +206,15 @@ void inbox_received_callback(DictionaryIterator *iterator, void *context)
     }
     if (itemNamesStr)
     {
-        ItemStruct* itemList = createEmptyItemList();
-        unSerializeItemsString(itemList, itemNamesStr, itemIDsStr, itemDueDatesStr, itemIndentationStr);
-        wd->items = itemList;
-        
-        
-        
-        if (itemList->length == 0)
+        wd->items = unSerializeItemList(itemNamesStr, itemIDsStr, itemDueDatesStr, itemIndentationStr);
+        free(itemNamesStr);
+        free(itemIDsStr);
+        free(itemDueDatesStr);
+        free(itemIndentationStr);
+
+        if (wd->items->length == 0)
         {
             displayMessage("There are no items in this project.", NON_FATAL);
-            free(itemNamesStr);
-            free(itemIDsStr);
-            free(itemDueDatesStr);
-            free(itemIndentationStr);
             return;
         }
         
@@ -228,12 +224,6 @@ void inbox_received_callback(DictionaryIterator *iterator, void *context)
         mi.row = 0;
         mi.section = 0;
         menu_layer_set_selected_index(myMenuLayer, mi, MenuRowAlignCenter, false);
-        
-        free(itemNamesStr);
-        free(itemIDsStr);
-        free(itemDueDatesStr);
-        free(itemIndentationStr);
-        
         
         //pop the loading screen (or screens) off the window stack
         while (window_stack_get_top_window() != window)

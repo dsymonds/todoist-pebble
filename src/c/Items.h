@@ -2,19 +2,24 @@
 
 #include <pebble.h>
 #include "CustomFunctions.h"
-//The current list of all the items
-typedef struct item
-{
-    char** items;
-    char** itemIDs;
-    char** itemDueDates;
-    char** indentation;
-    bool* checked;
-    int length;
-} ItemStruct;
 
-ItemStruct* createEmptyItemList();
-ItemStruct* createItemList(char** items, char** itemIDs, char** itemDueDates, char** itemIndentation, int length);
-void destroyItemList(ItemStruct* is);
-void unSerializeItemsString(ItemStruct* itemList, char* itemNamesString, char* itemIDsString, char* itemDueDatesString, char* itemIndentationString);
-void setChecked(ItemStruct* is, int index);
+// Item represents a single item in an item list.
+typedef struct
+{
+    char* content;
+    char* id;
+    char* dueDate;
+    int indentation;  // starts at zero
+    bool checked;
+    bool recurringTask;
+} Item;
+
+// ItemList is an array of items.
+typedef struct
+{
+    Item* items;
+    int length;
+} ItemList;
+
+void destroyItemList(ItemList* is);
+ItemList* unSerializeItemList(char* itemNamesString, char* itemIDsString, char* itemDueDatesString, char* itemIndentationString);

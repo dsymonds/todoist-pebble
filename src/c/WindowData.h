@@ -8,7 +8,7 @@
 typedef struct mainWindowData
 {
     ProjectStruct* projects;
-    ItemStruct* items;
+    ItemList* items;
     Config* config;
     //the index of the currently selected project (used for header)
     int selectedProjectIndex;

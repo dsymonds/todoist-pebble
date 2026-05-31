@@ -72,7 +72,7 @@ void menu_select_callback(ClickRecognizerRef recognizer, void *context)
         
             WindowData* wd = (WindowData*)window_get_user_data(window);
             //if item is "Add New" (item id will be zero if it's add new)
-            if (strcmp(wd->items->itemIDs[currentRow],"0") == 0)
+            if (strcmp(wd->items->items[currentRow].id,"0") == 0)
             {
                 app_timer_cancel(wd->textScrollTimer);
                 scrollTextBackToStart();

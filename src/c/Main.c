@@ -62,12 +62,13 @@ void sendItemIDToPhone(int index)
       // Error creating outbound message
       return;
     }
-  
-    if (wd->items->checked[index])
-        dict_write_cstring(iter, SELECTED_ITEM_UNCOMPLETE, wd->items->itemIDs[index]);
+
+    Item item = wd->items->items[index];
+    if (item.checked)
+        dict_write_cstring(iter, SELECTED_ITEM_UNCOMPLETE, item.id);
     else
-        dict_write_cstring(iter, SELECTED_ITEM, wd->items->itemIDs[index]);
-    
+        dict_write_cstring(iter, SELECTED_ITEM, item.id);
+
     dict_write_end(iter);
   
     app_message_outbox_send();
@@ -77,9 +78,10 @@ void sendItemIDToPhone(int index)
 void drawCheckbox(GContext *ctx, Layer *cell_layer, int index)
 {
     WindowData* wd = (WindowData*)window_get_user_data(window);
+    Item item = wd->items->items[index];
     
     //do not draw checkbox at all if it is the "add new" item
-    if (strcmp(wd->items->itemIDs[index],"0") == 0)
+    if (strcmp(item.id,"0") == 0)
         return;
     GRect cellBounds = layer_get_bounds(cell_layer);
     GPoint g = GPoint(cellBounds.size.w*.80 + CIRCLE_RADIUS, cellBounds.size.h/2.0);
@@ -88,7 +90,7 @@ void drawCheckbox(GContext *ctx, Layer *cell_layer, int index)
     #endif
     graphics_draw_circle(ctx, g, CIRCLE_RADIUS);
     
-    if (wd->items->checked[index] == 1)
+    if (item.checked == 1)
     {
         GPoint g = GPoint(cellBounds.size.w*.80 + CIRCLE_RADIUS, cellBounds.size.h/2.0);
         //needed for aplite
@@ -113,7 +115,8 @@ void drawCheckbox(GContext *ctx, Layer *cell_layer, int index)
 void checkCheckbox(GContext *ctx, Layer *cell_layer, int index)
 {
     WindowData* wd = (WindowData*)window_get_user_data(window);
-    if (wd->items->checked[index] == 1)
+    Item item = wd->items->items[index];
+    if (item.checked == 1)
     {   
         GRect cellBounds = layer_get_bounds(cell_layer);
         GPoint g = GPoint(cellBounds.size.w*.80 + CIRCLE_RADIUS, cellBounds.size.h/2.0);
@@ -267,97 +270,92 @@ void draw_row_callback_round(GContext *ctx, Layer *cell_layer, MenuIndex *cell_i
     
     if (wd->currentPage == 2)
     {
-        if (wd->items && (wd->items->length != 0))
+        if (wd->items && (cell_index->row < wd->items->length))
         {
-            for(int i=0;i<(wd->items->length);i++)
-            {
-                if (cell_index->row == i)
-                {
-                    GRect cellBounds = layer_get_bounds(cell_layer);
-                    
-                    //text takes up 80% of the layer size due to the checkboxes
-                    
-                    //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
-                    //layer_set_bounds(cell_layer, newBounds);
-                    
-                    MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
-                    int currentRow = currentIndex.row;
-                    
-                    //set background color (alt color)
-                    #ifdef PBL_COLOR
-                        graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
-                        graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
-                        graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
-                    #endif
-                    
-                    //fill background
-                    graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
-                    
-                    //set standard location of item box
-                    cellBounds.origin.x = cellBounds.origin.x + 12;
-                    cellBounds.size.w = cellBounds.size.w - 24;
-                    cellBounds.origin.y = cellBounds.origin.y + 3;
-                    cellBounds.size.h = cellBounds.size.h - 6;
-                    
-                    //indent item box if needed
-                    cellBounds.origin.x = cellBounds.origin.x + ((atoi(wd->items->indentation[i])-1) * 7);
-                    cellBounds.size.w = cellBounds.size.w - ((atoi(wd->items->indentation[i])-1) * 7);
-                    
-                    GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
-                    
-                    
-                    if (cell_index->row == currentRow)
-                    {
-                        //have to reverse background/foreground color on aplite as it seems to auto invert
-                        //and basalt does not (you set the colors in "normal colors" function).
-                        #ifdef PBL_COLOR
-                            graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
-                        #endif
-                    }
-                    else
-                    {
-                        #ifdef PBL_COLOR
-                            graphics_context_set_text_color(ctx, wd->config->foregroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
-                        #endif
-                    }
-                    //fill rounded rect (Item space)
-                    graphics_fill_rect(ctx, cellBounds, 8, GCornersAll);
+            Item item = wd->items->items[cell_index->row];
+            GRect cellBounds = layer_get_bounds(cell_layer);
 
-                    //if selected
-                    if (cell_index->row == currentRow)
-                    {
-                        GSize textSize = graphics_text_layout_get_content_size(wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
-                        //snprintf(asdf, 100, "%d", textSize.w);
-                        //displayErrorMessage(asdf);
-                        if (textSize.w >= (textBounds.size.w))
-                        {
-                            wd->currentScrollable = 1;
-                        }
-                        else
-                        {
-                            wd->currentScrollable = 0; 
-                        }
-                    }
-                    textBounds.origin.x = textBounds.origin.x + 3;
-                    
-                    graphics_draw_text(ctx, wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    
-                    //if it has a date draw the date
-                    if (strcmp(wd->items->itemDueDates[cell_index->row], "") != 0)
-                    {
-                        textBounds.origin.y = textBounds.origin.y+20;
-                        //draw a seperator line if there is a date
-                        //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
-                        graphics_draw_text(ctx, wd->items->itemDueDates[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    }
-                    drawCheckbox(ctx, cell_layer, i);
-                    //checkCheckbox(ctx, cell_layer, i);
+            //text takes up 80% of the layer size due to the checkboxes
+
+            //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
+            //layer_set_bounds(cell_layer, newBounds);
+
+            MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
+            int currentRow = currentIndex.row;
+
+            //set background color (alt color)
+            #ifdef PBL_COLOR
+                graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
+                graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
+                graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
+            #endif
+
+            //fill background
+            graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
+
+            //set standard location of item box
+            cellBounds.origin.x = cellBounds.origin.x + 12;
+            cellBounds.size.w = cellBounds.size.w - 24;
+            cellBounds.origin.y = cellBounds.origin.y + 3;
+            cellBounds.size.h = cellBounds.size.h - 6;
+
+            //indent item box if needed
+            cellBounds.origin.x = cellBounds.origin.x + (item.indentation * 7);
+            cellBounds.size.w = cellBounds.size.w - (item.indentation * 7);
+
+            GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
+
+
+            if (cell_index->row == currentRow)
+            {
+                //have to reverse background/foreground color on aplite as it seems to auto invert
+                //and basalt does not (you set the colors in "normal colors" function).
+                #ifdef PBL_COLOR
+                    graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
+                #endif
+            }
+            else
+            {
+                #ifdef PBL_COLOR
+                    graphics_context_set_text_color(ctx, wd->config->foregroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
+                #endif
+            }
+            //fill rounded rect (Item space)
+            graphics_fill_rect(ctx, cellBounds, 8, GCornersAll);
+
+            //if selected
+            if (cell_index->row == currentRow)
+            {
+                GSize textSize = graphics_text_layout_get_content_size(item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
+                //snprintf(asdf, 100, "%d", textSize.w);
+                //displayErrorMessage(asdf);
+                if (textSize.w >= (textBounds.size.w))
+                {
+                    wd->currentScrollable = 1;
+                }
+                else
+                {
+                    wd->currentScrollable = 0;
                 }
             }
+            textBounds.origin.x = textBounds.origin.x + 3;
+
+            graphics_draw_text(ctx, item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+
+            //if it has a date draw the date
+            if (strcmp(item.dueDate, "") != 0)
+            {
+                textBounds.origin.y = textBounds.origin.y+20;
+                //draw a seperator line if there is a date
+                //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
+                graphics_draw_text(ctx, item.dueDate, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+            }
+            drawCheckbox(ctx, cell_layer, cell_index->row);
+            //checkCheckbox(ctx, cell_layer, cell_index->row);
         }
     }
 }
@@ -466,97 +464,92 @@ void draw_row_callback_modern(GContext *ctx, Layer *cell_layer, MenuIndex *cell_
     
     if (wd->currentPage == 2)
     {
-        if (wd->items && (wd->items->length != 0))
+        if (wd->items && (cell_index->row < wd->items->length))
         {
-            for(int i=0;i<(wd->items->length);i++)
-            {
-                if (cell_index->row == i)
-                {
-                    GRect cellBounds = layer_get_bounds(cell_layer);
-                    
-                    //text takes up 80% of the layer size due to the checkboxes
-                    
-                    //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
-                    //layer_set_bounds(cell_layer, newBounds);
-                    
-                    MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
-                    int currentRow = currentIndex.row;
-                    
-                    //set background color (alt color)
-                    #ifdef PBL_COLOR
-                        graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
-                        graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
-                        graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
-                    #endif
-                    
-                    //fill background
-                    graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
-                    
-                    //set standard location of item box
-                    cellBounds.origin.x = cellBounds.origin.x + 5;
-                    cellBounds.size.w = cellBounds.size.w - 10;
-                    cellBounds.origin.y = cellBounds.origin.y + 3;
-                    cellBounds.size.h = cellBounds.size.h - 6;
-                    
-                    //indent item box if needed
-                    cellBounds.origin.x = cellBounds.origin.x + ((atoi(wd->items->indentation[i])-1) * 7);
-                    cellBounds.size.w = cellBounds.size.w - ((atoi(wd->items->indentation[i])-1) * 7);
-                    
-                    GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
-                    
-                    
-                    if (cell_index->row == currentRow)
-                    {
-                        //have to reverse background/foreground color on aplite as it seems to auto invert
-                        //and basalt does not (you set the colors in "normal colors" function).
-                        #ifdef PBL_COLOR
-                            graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
-                        #endif
-                    }
-                    else
-                    {
-                        #ifdef PBL_COLOR
-                            graphics_context_set_text_color(ctx, wd->config->foregroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
-                        #endif
-                    }
-                    //fill rounded rect (Item space)
-                    graphics_fill_rect(ctx, cellBounds, 5, GCornersAll);
+            Item item = wd->items->items[cell_index->row];
+            GRect cellBounds = layer_get_bounds(cell_layer);
 
-                    //if selected
-                    if (cell_index->row == currentRow)
-                    {
-                        GSize textSize = graphics_text_layout_get_content_size(wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
-                        //snprintf(asdf, 100, "%d", textSize.w);
-                        //displayErrorMessage(asdf);
-                        if (textSize.w >= (textBounds.size.w))
-                        {
-                            wd->currentScrollable = 1;
-                        }
-                        else
-                        {
-                            wd->currentScrollable = 0; 
-                        }
-                    }
-                    textBounds.origin.x = textBounds.origin.x + 3;
-                    
-                    graphics_draw_text(ctx, wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    
-                    //if it has a date draw the date
-                    if (strcmp(wd->items->itemDueDates[cell_index->row], "") != 0)
-                    {
-                        textBounds.origin.y = textBounds.origin.y+20;
-                        //draw a seperator line if there is a date
-                        //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
-                        graphics_draw_text(ctx, wd->items->itemDueDates[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    }
-                    drawCheckbox(ctx, cell_layer, i);
-                    //checkCheckbox(ctx, cell_layer, i);
+            //text takes up 80% of the layer size due to the checkboxes
+
+            //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
+            //layer_set_bounds(cell_layer, newBounds);
+
+            MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
+            int currentRow = currentIndex.row;
+
+            //set background color (alt color)
+            #ifdef PBL_COLOR
+                graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
+                graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
+                graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
+            #endif
+
+            //fill background
+            graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
+
+            //set standard location of item box
+            cellBounds.origin.x = cellBounds.origin.x + 5;
+            cellBounds.size.w = cellBounds.size.w - 10;
+            cellBounds.origin.y = cellBounds.origin.y + 3;
+            cellBounds.size.h = cellBounds.size.h - 6;
+
+            //indent item box if needed
+            cellBounds.origin.x = cellBounds.origin.x + (item.indentation * 7);
+            cellBounds.size.w = cellBounds.size.w - (item.indentation * 7);
+
+            GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
+
+
+            if (cell_index->row == currentRow)
+            {
+                //have to reverse background/foreground color on aplite as it seems to auto invert
+                //and basalt does not (you set the colors in "normal colors" function).
+                #ifdef PBL_COLOR
+                    graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
+                #endif
+            }
+            else
+            {
+                #ifdef PBL_COLOR
+                    graphics_context_set_text_color(ctx, wd->config->foregroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
+                #endif
+            }
+            //fill rounded rect (Item space)
+            graphics_fill_rect(ctx, cellBounds, 5, GCornersAll);
+
+            //if selected
+            if (cell_index->row == currentRow)
+            {
+                GSize textSize = graphics_text_layout_get_content_size(item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
+                //snprintf(asdf, 100, "%d", textSize.w);
+                //displayErrorMessage(asdf);
+                if (textSize.w >= (textBounds.size.w))
+                {
+                    wd->currentScrollable = 1;
+                }
+                else
+                {
+                    wd->currentScrollable = 0;
                 }
             }
+            textBounds.origin.x = textBounds.origin.x + 3;
+
+            graphics_draw_text(ctx, item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+
+            //if it has a date draw the date
+            if (strcmp(item.dueDate, "") != 0)
+            {
+                textBounds.origin.y = textBounds.origin.y+20;
+                //draw a seperator line if there is a date
+                //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
+                graphics_draw_text(ctx, item.dueDate, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+            }
+            drawCheckbox(ctx, cell_layer, cell_index->row);
+            //checkCheckbox(ctx, cell_layer, cell_index->row);
         }
     }
 }
@@ -650,96 +643,90 @@ void draw_row_callback(GContext *ctx, Layer *cell_layer, MenuIndex *cell_index, 
     }
     if (wd->currentPage == 2)
     {
-        if (wd->items && (wd->items->length != 0))
+        if (wd->items && (cell_index->row < wd->items->length))
         {
-            for(int i=0;i<(wd->items->length);i++)
-            {
-                if (cell_index->row == i)
-                {
-                    GRect cellBounds = layer_get_bounds(cell_layer);
-                    
-                   
-                    //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
-                    //layer_set_bounds(cell_layer, newBounds);
-                    
-                    MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
-                    int currentRow = currentIndex.row;
-                    
-                    if (cell_index->row == currentRow)
-                    {
-                        //have to reverse background/foreground color on aplite as it seems to auto invert
-                        //and basalt does not (you set the colors in "normal colors" function).
-                        #ifdef PBL_PLATFORM_BASALT
-                            graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
-                        #else
-                            graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
-                        #endif
-                    }
-                    else
-                    {
-                        if(i%2 == 0)
-                        {
-                            graphics_context_set_text_color(ctx, wd->config->foregroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
-                        }  
-                        else
-                        {
-                            graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
-                            graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
-                            graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
-                        }
-                    }
-                    //graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
-                    
-                    //set standard location of item box
-                    cellBounds.origin.x = cellBounds.origin.x + 5;
-                    cellBounds.size.w = cellBounds.size.w - 10;
-                    
-                    cellBounds.origin.y = cellBounds.origin.y + 3;
-                    cellBounds.size.h = cellBounds.size.h - 6;
-                    
-                    //indent item box if needed
-                    cellBounds.origin.x = cellBounds.origin.x + ((atoi(wd->items->indentation[i])-1) * 7);
-                    cellBounds.size.w = cellBounds.size.w - ((atoi(wd->items->indentation[i])-1) * 7);
-                    
-                    //text takes up 80% of the layer size due to the checkboxes
-                    GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
+            Item item = wd->items->items[cell_index->row];
+            GRect cellBounds = layer_get_bounds(cell_layer);
 
-                    //if selected
-                    if (cell_index->row == currentRow)
-                    {
-                        GSize textSize = graphics_text_layout_get_content_size(wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
-                        //snprintf(asdf, 100, "%d", textSize.w);
-                        //displayErrorMessage(asdf);
-                        if (textSize.w >= (textBounds.size.w))
-                        {
-                            wd->currentScrollable = 1;
-                        }
-                        else
-                        {
-                            wd->currentScrollable = 0; 
-                        }
-                    }
-                    textBounds.origin.x = textBounds.origin.x + 3;
-                    graphics_draw_text(ctx, wd->items->items[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    
-                    //if it has a date draw the date
-                    if (strcmp(wd->items->itemDueDates[cell_index->row], "") != 0)
-                    {
-                        textBounds.origin.y = textBounds.origin.y+20;
-                        //draw a seperator line if there is a date
-                        //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
-                        graphics_draw_text(ctx, wd->items->itemDueDates[i], fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-                    }
-                    drawCheckbox(ctx, cell_layer, i);
-                    //checkCheckbox(ctx, cell_layer, i);
+            //GRect newBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, cellBounds.size.h);
+            //layer_set_bounds(cell_layer, newBounds);
+
+            MenuIndex currentIndex = menu_layer_get_selected_index(myMenuLayer);
+            int currentRow = currentIndex.row;
+
+            if (cell_index->row == currentRow)
+            {
+                //have to reverse background/foreground color on aplite as it seems to auto invert
+                //and basalt does not (you set the colors in "normal colors" function).
+                #ifdef PBL_PLATFORM_BASALT
+                    graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
+                #else
+                    graphics_context_set_text_color(ctx, wd->config->highlightForegroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->highlightBackgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->highlightForegroundColor);
+                #endif
+            }
+            else
+            {
+                if(cell_index->row%2 == 0)
+                {
+                    graphics_context_set_text_color(ctx, wd->config->foregroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->backgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->foregroundColor);
+                }
+                else
+                {
+                    graphics_context_set_text_color(ctx, wd->config->altForegroundColor);
+                    graphics_context_set_fill_color(ctx, wd->config->altBackgroundColor);
+                    graphics_context_set_stroke_color(ctx, wd->config->altForegroundColor);
                 }
             }
+            //graphics_fill_rect(ctx, cellBounds, 0, GCornerNone);
+
+            //set standard location of item box
+            cellBounds.origin.x = cellBounds.origin.x + 5;
+            cellBounds.size.w = cellBounds.size.w - 10;
+
+            cellBounds.origin.y = cellBounds.origin.y + 3;
+            cellBounds.size.h = cellBounds.size.h - 6;
+
+            //indent item box if needed
+            cellBounds.origin.x = cellBounds.origin.x + (item.indentation * 7);
+            cellBounds.size.w = cellBounds.size.w - (item.indentation * 7);
+
+            //text takes up 80% of the layer size due to the checkboxes
+            GRect textBounds = GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*.80, 30);
+
+            //if selected
+            if (cell_index->row == currentRow)
+            {
+                GSize textSize = graphics_text_layout_get_content_size(item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(cellBounds.origin.x, cellBounds.origin.y, cellBounds.size.w*2, 30), GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft);
+                //snprintf(asdf, 100, "%d", textSize.w);
+                //displayErrorMessage(asdf);
+                if (textSize.w >= (textBounds.size.w))
+                {
+                    wd->currentScrollable = 1;
+                }
+                else
+                {
+                    wd->currentScrollable = 0;
+                }
+            }
+            textBounds.origin.x = textBounds.origin.x + 3;
+            graphics_draw_text(ctx, item.content, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+
+            //if it has a date draw the date
+            if (strcmp(item.dueDate, "") != 0)
+            {
+                textBounds.origin.y = textBounds.origin.y+20;
+                //draw a seperator line if there is a date
+                //graphics_draw_line(ctx, GPoint(textBounds.origin.x-3, textBounds.origin.y+2), GPoint(textBounds.size.w, textBounds.origin.y+2));
+                graphics_draw_text(ctx, item.dueDate, fonts_get_system_font(FONT_KEY_GOTHIC_18), textBounds, GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+            }
+            drawCheckbox(ctx, cell_layer, cell_index->row);
+            //checkCheckbox(ctx, cell_layer, cell_index->row);
         }
     }
 }
@@ -756,7 +743,7 @@ uint16_t cell_height_callback(MenuLayer *menu_layer, MenuIndex *cell_index, void
     }
     else
     {
-        if (strcmp(wd->items->itemDueDates[cell_index->row], "") == 0)
+        if (strcmp(wd->items->items[cell_index->row].dueDate, "") == 0)
         {
             return 30;
         }
@@ -824,8 +811,9 @@ void timerTick(void* data)
     }
     if (wd->currentPage == 2 && wd->currentScrollable)
     {
-        scrollTextByOneLetter(wd->items->items[currentRow]);
-        if (wd->scrolledNumber == (int)strlen(wd->items->items[currentRow]) - 1)
+        Item item = wd->items->items[currentRow];
+        scrollTextByOneLetter(item.content);
+        if (wd->scrolledNumber == (int)strlen(item.content) - 1)
             wd->scrolledNumber = 0;
         else
             wd->scrolledNumber++;
@@ -850,8 +838,9 @@ void scrollTextBackToStart()
         }
         if (wd->currentPage == 2)
         {
-            scrollTextByOneLetter(wd->items->items[currentIndex.row]);
-            if (wd->scrolledNumber == (int)strlen(wd->items->items[currentIndex.row]) - 1)
+            Item item = wd->items->items[currentIndex.row];
+            scrollTextByOneLetter(item.content);
+            if (wd->scrolledNumber == (int)strlen(item.content) - 1)
                 wd->scrolledNumber = 0;
             else
                 wd->scrolledNumber++;
